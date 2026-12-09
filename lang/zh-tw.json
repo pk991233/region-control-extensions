@@ -1,0 +1,27 @@
+{
+  "RegionControlExtensions": {
+    "Name": "荊棘叢生（移動傷害）",
+    "FIELDS": {
+      "gridInterval": {
+        "label": "每幾格觸發一次",
+        "hint": "預設 1 格。在每格 5 呎的場景，走滿 5 呎觸發一次。零頭會保留到下次移動。"
+      },
+      "formula": {
+        "label": "每次傷害",
+        "hint": "可輸入骰式（例如 2d4、1d6+2）或固定數值（例如 3）。"
+      },
+      "damageType": {
+        "label": "傷害類型",
+        "hint": "荊棘叢生預設為穿刺。"
+      },
+      "showRoll": {
+        "label": "顯示傷害骰",
+        "hint": "開啟時將每次擲骰貼到聊天。關閉時仍會擲骰並自動扣血。"
+      }
+    },
+    "InvalidFormula": "請輸入非負整數或骰式，例如 2d4 或 1d6+2。",
+    "RollFlavor": "{region} · {behavior}（{type}）",
+    "DamageError": "{token} 的區域傷害結算中斷，請查看主控台。",
+    "ChatError": "{token} 的傷害已處理，聊天擲骰顯示失敗。"
+  }
+}

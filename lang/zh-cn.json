@@ -1,0 +1,27 @@
+{
+  "RegionControlExtensions": {
+    "Name": "荆棘丛生（移动伤害）",
+    "FIELDS": {
+      "gridInterval": {
+        "label": "每几格触发一次",
+        "hint": "默认 1 格。在每格 5 尺的场景中，每走满 5 尺触发一次。剩余距离会保留到下次移动。"
+      },
+      "formula": {
+        "label": "每次伤害",
+        "hint": "可输入骰式（例如 2d4、1d6+2）或固定数值（例如 3）。"
+      },
+      "damageType": {
+        "label": "伤害类型",
+        "hint": "荆棘丛生默认为穿刺。"
+      },
+      "showRoll": {
+        "label": "显示伤害骰",
+        "hint": "开启时将每次掷骰发到聊天。关闭时仍会掷骰并自动扣血。"
+      }
+    },
+    "InvalidFormula": "请输入非负整数或骰式，例如 2d4 或 1d6+2。",
+    "RollFlavor": "{region} · {behavior}（{type}）",
+    "DamageError": "{token} 的区域伤害结算中断，请查看控制台。",
+    "ChatError": "{token} 的伤害已处理，但未能显示聊天掷骰。"
+  }
+}

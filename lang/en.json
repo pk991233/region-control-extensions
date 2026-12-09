@@ -1,0 +1,27 @@
+{
+  "RegionControlExtensions": {
+    "Name": "Spike Growth (movement damage)",
+    "FIELDS": {
+      "gridInterval": {
+        "label": "Grid spaces per trigger",
+        "hint": "Defaults to 1 space. On a 5-foot grid, each 5 feet triggers damage. Partial distances carry over."
+      },
+      "formula": {
+        "label": "Damage per trigger",
+        "hint": "Enter a dice formula such as 2d4 or 1d6+2, or a fixed amount such as 3."
+      },
+      "damageType": {
+        "label": "Damage type",
+        "hint": "Spike Growth deals piercing damage by default."
+      },
+      "showRoll": {
+        "label": "Show damage rolls",
+        "hint": "Post each roll to chat. Turn this off to roll and apply damage silently."
+      }
+    },
+    "InvalidFormula": "Enter a nonnegative integer or a dice expression such as 2d4 or 1d6+2.",
+    "RollFlavor": "{region} · {behavior} ({type})",
+    "DamageError": "Region damage for {token} was interrupted. See the console for details.",
+    "ChatError": "Damage was processed for {token}, but the roll could not be posted to chat."
+  }
+}
