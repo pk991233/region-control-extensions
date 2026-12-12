@@ -1,3 +1,4 @@
+// Only v0.3.0 messages use these controls. New damage cards belong to Midi-QOL.
 const ID = "region-control-extensions";
 const choices = new Map([[1, "Full"], [0.5, "Half"], [2, "Double"], [0, "None"]]);
 const receipt = Symbol("regionCardReceipt");
@@ -13,16 +14,8 @@ function hp(actor) {
   return {value, temp: temp ?? 0};
 }
 
-function preview(actor, card) {
-  const old = hp(actor);
-  const damage = actor.calculateDamage(typed(card), options(card, 1));
-  const amount = Math.max(0, Math.trunc(damage?.amount ?? damage?.reduce((n, d) => n + d.value, 0) ?? 0));
-  const absorb = Math.min(amount, old.temp);
-  return {old, next: {value: Math.max(0, old.value - amount + absorb), temp: old.temp - absorb}};
-}
-
 async function cardContent(card, result) {
-  const {old, next} = result ?? card.preview;
+  const {old, next} = result;
   const hpDamage = old.value - next.value;
   const tempDamage = old.temp - next.temp;
   const row = {
@@ -36,7 +29,7 @@ async function cardContent(card, result) {
   const heading = document.createElement("strong");
   heading.textContent = format("Amount", {name: card.name, region: card.region, total: card.total,
     type: game.i18n.localize(CONFIG.DND5E.damageTypes[card.type]?.label ?? card.type)});
-  const status = result ? format("Resolved", {choice: i18n(choices.get(result.multiplier))}) : i18n("Pending");
+  const status = format("Resolved", {choice: i18n(choices.get(result.multiplier))});
   const midi = game.modules.get("midi-qol");
   const classic = midi?.api?.configSettings?.().damageCardStyle === "classic";
   // Render the same GM template as Midi, without registering its snapshot-based apply/undo handlers.
@@ -45,7 +38,7 @@ async function cardContent(card, result) {
     try {
       const template = "modules/midi-qol/templates/damage-results" + (classic ? "-classic" : "") + ".html";
       root.innerHTML = await foundry.applications.handlebars.renderTemplate(template, {
-        damageApplied: status, damageWasApplied: !!result, damageList: [row], needsButtonAll: false
+        damageApplied: status, damageWasApplied: true, damageList: [row], needsButtonAll: false
       });
     } catch (error) { console.warn(ID, "Using basic damage card", error); }
   }
@@ -63,42 +56,12 @@ async function cardContent(card, result) {
     reverse.closest("td")?.remove();
     root.querySelector("thead th:last-child")?.remove();
   } else reverse?.remove();
-  if (result) {
-    if (classic && nativeSelect && nativeApply) {
-      nativeSelect.closest("td")?.remove();
-      nativeApply.closest("td")?.remove();
-      root.querySelectorAll("thead th:not(:first-child)").forEach(th => th.remove());
-    } else { nativeSelect?.remove(); nativeApply?.remove(); }
-    return root.innerHTML;
-  }
-  const select = nativeSelect ?? root.appendChild(document.createElement("select"));
-  select.removeAttribute("id");
-  select.dataset.rceMultiplier = "";
-  select.setAttribute("aria-label", i18n("Multiplier"));
-  select.title = i18n("Multiplier");
-  select.style.width = "auto";
-  select.replaceChildren(...Array.from(choices, ([value, key]) => new Option(i18n(key), String(value))));
-  const apply = nativeApply ?? root.appendChild(document.createElement("button"));
-  apply.removeAttribute("id");
-  apply.dataset.rceApply = "";
-  apply.type = "button";
-  apply.title = i18n("Apply");
-  apply.setAttribute("aria-label", i18n("Apply"));
-  apply.firstElementChild?.removeAttribute("title");
-  if (!nativeApply) apply.textContent = i18n("Apply");
+  if (classic && nativeSelect && nativeApply) {
+    nativeSelect.closest("td")?.remove();
+    nativeApply.closest("td")?.remove();
+    root.querySelectorAll("thead th:not(:first-child)").forEach(th => th.remove());
+  } else { nativeSelect?.remove(); nativeApply?.remove(); }
   return root.innerHTML;
-}
-
-export async function createDamageCard(token, behavior, total) {
-  const card = {actor: token.actor.uuid, token: token.uuid, name: token.name, img: token.texture.src,
-    region: behavior.region.name, total, type: behavior.system.damageType};
-  card.preview = preview(token.actor, card);
-  const message = await ChatMessage.create({
-    speaker: ChatMessage.getSpeaker({scene: token.parent, token, actor: token.actor}),
-    whisper: game.users.filter(user => user.isGM).map(user => user.id),
-    content: await cardContent(card), flags: {[ID]: {card}}
-  });
-  if (!message) throw new Error("Damage card creation cancelled");
 }
 
 async function resolve(message, card, multiplier) {
@@ -122,7 +85,7 @@ async function resolve(message, card, multiplier) {
   if (actor.getFlag(ID, key)) await actor.unsetFlag(ID, key);
 }
 
-export function registerDamageCards(queueActor) {
+export function registerLegacyDamageCards(queueActor) {
   Hooks.on("dnd5e.preApplyDamage", (_actor, _amount, updates, options) => {
     const data = options?.[receipt];
     if (!data) return;

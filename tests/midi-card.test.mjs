@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {registerDamageCards} from "../scripts/midi-card.mjs";
+import {registerLegacyDamageCards} from "../scripts/midi-card.mjs";
 
 const ID = "region-control-extensions";
 
@@ -42,7 +42,7 @@ test("only a GM can resolve a card, and retrying a failed chat update cannot app
   globalThis.document = {createElement: () => ({innerHTML:"", prepend() {}, append() {}, querySelector() {return null;}})};
   globalThis.ui = {notifications: {error() {}}};
   let job;
-  registerDamageCards((_uuid, apply) => { job = Promise.resolve().then(apply); return job; });
+  registerLegacyDamageCards((_uuid, apply) => { job = Promise.resolve().then(apply); return job; });
   const change = {flags:{[ID]:{decision:{multiplier: 0.5}}}};
   const update = hooks.get("updateChatMessage");
   update(message,change,{},"player");

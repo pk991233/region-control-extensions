@@ -16,7 +16,7 @@
       },
       "showRoll": {
         "label": "Show damage rolls",
-        "hint": "Post the combined roll to chat. With Midi-QOL active the GM always receives a private confirmation card."
+        "hint": "Post one combined roll for this move. Midi-QOL controls damage application and damage cards when active."
       }
     },
     "InvalidFormula": "Enter a nonnegative integer or a dice expression such as 2d4 or 1d6+2.",

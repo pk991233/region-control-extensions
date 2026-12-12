@@ -1,6 +1,6 @@
 import {completedPath, countIntervals, distanceInRegion} from "./movement.mjs";
 import {combinedFormula, validFormula} from "./damage.mjs";
-import {createDamageCard, registerDamageCards} from "./midi-card.mjs";
+import {registerLegacyDamageCards} from "./midi-card.mjs";
 
 const ID = "region-control-extensions";
 const TYPE = ID + ".spikeGrowth";
@@ -96,14 +96,21 @@ async function settle(token, behavior, distance, movementId) {
   const roll = await new Roll(combinedFormula(formula, count)).evaluate();
   if (!Number.isFinite(roll.total)) throw new Error("Invalid damage total");
   const total = Math.max(0, roll.total);
-  if (game.modules.get("midi-qol")?.active) {
-    await createDamageCard(token, behavior, total);
+  const damage = [{type: damageType, value: total, properties: new Set(["mgc"])}];
+  const midi = game.modules.get("midi-qol");
+  if (midi?.active) {
+    const api = midi.api ?? globalThis.MidiQOL;
+    if (typeof api?.applyTokenDamage !== "function") throw new Error("MidiQOL.applyTokenDamage is unavailable");
+    // Midi owns HP updates, player/GM cards and undo. Do not replay a dispatched movement
+    // if the GM socket fails after the HP update but before card creation completes.
+    await actor.setFlag(ID, key, state);
+    const target = token.object ?? {document: token, actor};
+    await api.applyTokenDamage(damage, total, new Set([target]), null, new Set());
   } else {
     const path = "flags." + ID + "." + key;
-    await actor.applyDamage([{type: damageType, value: total, properties: new Set(["mgc"])}],
-      {[progressUpdate]: {path, state}});
+    await actor.applyDamage(damage, {[progressUpdate]: {path, state}});
+    if (actor.getFlag(ID, key)?.movement !== movementId) await actor.setFlag(ID, key, state);
   }
-  if (actor.getFlag(ID, key)?.movement !== movementId) await actor.setFlag(ID, key, state);
   if (showRoll) {
     try { await postRoll(roll, token, behavior); }
     catch (error) { notifyFailure("ChatError", error, token); }
@@ -142,7 +149,7 @@ Hooks.once("init", () => {
   Hooks.on("moveToken", handleMovement);
   Hooks.on("stopToken", token => handleMovement(token, token.movement));
   Hooks.on("renderRegionBehaviorConfig", addPresetPicker);
-  registerDamageCards(queueActor);
+  registerLegacyDamageCards(queueActor);
   Hooks.on("dnd5e.preApplyDamage", (_actor, _amount, updates, options) => {
     const receipt = options?.[progressUpdate];
     if (receipt) updates[receipt.path] = receipt.state;
