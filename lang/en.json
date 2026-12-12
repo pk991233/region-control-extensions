@@ -1,27 +1,30 @@
 {
   "RegionControlExtensions": {
-    "Name": "Spike Growth (movement damage)",
+    "Name": "Ongoing Damage",
     "FIELDS": {
       "gridInterval": {
         "label": "Grid spaces per trigger",
-        "hint": "Defaults to 1 space. On a 5-foot grid, each 5 feet triggers damage. Partial distances carry over."
+        "hint": "Enter the number of grid spaces per trigger. Partial distances carry over."
       },
       "formula": {
-        "label": "Damage per trigger",
-        "hint": "Enter a dice formula such as 2d4 or 1d6+2, or a fixed amount such as 3."
+        "label": "Damage per interval",
+        "hint": "Enter dice (e.g. 2d4 or 1d6+2) or a fixed amount. All intervals in one move are combined."
       },
       "damageType": {
         "label": "Damage type",
-        "hint": "Spike Growth deals piercing damage by default."
+        "hint": "Choose a damage type. Damage starts when all three fields are filled."
       },
       "showRoll": {
         "label": "Show damage rolls",
-        "hint": "Post each roll to chat. Turn this off to roll and apply damage silently."
+        "hint": "Post one combined roll to chat per move. Turn this off to roll and apply damage silently."
       }
     },
     "InvalidFormula": "Enter a nonnegative integer or a dice expression such as 2d4 or 1d6+2.",
     "RollFlavor": "{region} · {behavior} ({type})",
     "DamageError": "Region damage for {token} was interrupted. See the console for details.",
-    "ChatError": "Damage was processed for {token}, but the roll could not be posted to chat."
+    "ChatError": "Damage was processed for {token}, but the roll could not be posted to chat.",
+    "PresetLabel": "Quick template",
+    "Manual": "Choose a template…",
+    "SpikeGrowth": "Spike Growth"
   }
 }

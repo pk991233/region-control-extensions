@@ -21,8 +21,23 @@ function fractionInside(token, region, {type, from, to}) {
   return entering ? 1 - boundary : boundary;
 }
 
-// The v13 moveToken hook reports the committed part of a path at each checkpoint.
-// Measure that part with Foundry's own diagonal, hex-grid and elevation rules.
+// V13 assigns an ID to each checkpoint and puts earlier checkpoint IDs in chain.
+// At completion (or stop), recover just the segments already travelled on this move.
+export function completedPath(movement) {
+  if (!movement.chain?.length) return movement;
+  const chain = new Set(movement.chain);
+  const history = [...movement.history.recorded.waypoints, ...movement.history.unrecorded.waypoints];
+  const first = history.findIndex(point => chain.has(point.movementId));
+  if (first < 0) return movement;
+  const start = Math.max(0, first - 1);
+  return {
+    origin: history[start],
+    history: {recorded: {waypoints: history.slice(0, start)}, unrecorded: {waypoints: []}},
+    passed: {waypoints: [...history.slice(start + 1), ...movement.passed.waypoints]}
+  };
+}
+
+// Use Foundry's diagonal, hex-grid and elevation rules for the clipped path.
 export function distanceInRegion(token, region, movement) {
   const path = [
     ...(movement.history?.recorded.waypoints ?? []),

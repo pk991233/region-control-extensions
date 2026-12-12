@@ -1,4 +1,5 @@
-import {countIntervals, distanceInRegion} from "./movement.mjs";
+import {completedPath, countIntervals, distanceInRegion} from "./movement.mjs";
+import {combinedFormula, validFormula} from "./damage.mjs";
 
 const ID = "region-control-extensions";
 const TYPE = ID + ".spikeGrowth";
@@ -11,25 +12,49 @@ function notifyFailure(key, error, token) {
   ui.notifications.error(game.i18n.format(PREFIX + "." + key, {token: token.name}));
 }
 
-function validFormula(value) {
-  return /^(?:\d+|\d*d[1-9]\d*(?:\s*[+-]\s*\d+)?)$/i.test(value.trim()) && Roll.validate(value);
-}
-
-class SpikeGrowth extends foundry.data.regionBehaviors.RegionBehaviorType {
+class MovementDamage extends foundry.data.regionBehaviors.RegionBehaviorType {
   static LOCALIZATION_PREFIXES = [PREFIX];
 
   static defineSchema() {
     const {BooleanField, NumberField, StringField} = foundry.data.fields;
     return {
-      gridInterval: new NumberField({required: true, nullable: false, min: 0.1, initial: 1}),
-      formula: new StringField({required: true, blank: false, initial: "2d4", validate: validFormula,
+      gridInterval: new NumberField({nullable: true, min: 0.1, initial: null}),
+      formula: new StringField({blank: true, initial: "", validate: value => validFormula(value)
+        && (!value || Roll.validate(value)),
         validationError: PREFIX + ".InvalidFormula"}),
-      damageType: new StringField({required: true, blank: false, initial: "piercing",
-        choices: () => Object.fromEntries(Object.entries(CONFIG.DND5E.damageTypes).map(([id, type]) =>
-          [id, type.label ?? type]))}),
+      damageType: new StringField({blank: true, initial: "",
+        choices: () => ({"": "", ...Object.fromEntries(Object.entries(CONFIG.DND5E.damageTypes)
+          .map(([id, type]) => [id, type.label ?? type]))})}),
       showRoll: new BooleanField({initial: true})
     };
   }
+}
+
+function addPresetPicker(sheet, element) {
+  if (sheet.document.type !== TYPE || !sheet.isEditable) return;
+  const input = name => element.querySelector('[name="system.' + name + '"]');
+  const fields = input("gridInterval")?.closest(".form-group");
+  if (!fields || element.querySelector("[data-rce-preset]")) return;
+  const group = document.createElement("div");
+  group.className = "form-group";
+  const select = document.createElement("select");
+  select.dataset.rcePreset = "";
+  select.id = sheet.id + "-rce-preset";
+  const label = document.createElement("label");
+  label.htmlFor = select.id;
+  label.textContent = game.i18n.localize(PREFIX + ".PresetLabel");
+  select.add(new Option(game.i18n.localize(PREFIX + ".Manual"), ""));
+  select.add(new Option(game.i18n.localize(PREFIX + ".SpikeGrowth"), "spikeGrowth"));
+  select.addEventListener("change", () => {
+    if (select.value !== "spikeGrowth") return;
+    for (const [name, value] of Object.entries({gridInterval: "1", formula: "2d4", damageType: "piercing"})) {
+      input(name).value = value;
+    }
+    // This is a fill action. The editable fields are the saved configuration.
+    select.value = "";
+  });
+  group.append(label, select);
+  fields.before(group);
 }
 
 async function postRoll(roll, token, behavior) {
@@ -46,48 +71,43 @@ async function settle(token, behavior, distance, movementId) {
   const actor = token.actor;
   if (!actor?.system.attributes?.hp || !behavior.active) return;
   const {gridInterval, formula, damageType, showRoll} = behavior.system;
+  if (!(gridInterval > 0 && formula && damageType)) return;
   const grid = token.parent.grid;
   const interval = gridInterval * grid.distance;
   const key = ["progress", token.parent.id, token.id, behavior.region.id, behavior.id].join(".");
   const old = actor.getFlag(ID, key);
-  let remaining, remainder;
-  if (old?.movement === movementId) {
-    ({remaining, remainder} = old);
-  } else {
-    const carry = old?.interval === interval ? old.remainder : 0;
-    ({count: remaining, remainder} = countIntervals(distance + carry, interval));
-    if (!remaining) {
-      await actor.setFlag(ID, key, {movement: movementId, interval, remainder, remaining});
-      return;
-    }
+  if (old?.movement === movementId) return;
+  const carry = old?.interval === interval ? old.remainder : 0;
+  const {count, remainder} = countIntervals(distance + carry, interval);
+  const state = {movement: movementId, interval, remainder};
+  if (!count) {
+    await actor.setFlag(ID, key, state);
+    return;
   }
-  // Apply each instance independently so resistance, temp HP and other dnd5e hooks
-  // see one hit per interval. Commit the receipt in the same update as the HP.
-  while (remaining > 0) {
-    const roll = await new Roll(formula).evaluate();
-    if (!Number.isFinite(roll.total)) throw new Error("Invalid damage total");
-    const state = {movement: movementId, interval, remainder, remaining: --remaining};
-    const path = "flags." + ID + "." + key;
-    await actor.applyDamage([{type: damageType, value: Math.max(0, roll.total), properties: new Set(["mgc"])}],
-      {[progressUpdate]: {path, state}});
-    const saved = actor.getFlag(ID, key);
-    // If another module cancelled the damage, respect the cancellation and mark it handled.
-    if (saved?.movement !== movementId || saved.remaining !== remaining) await actor.setFlag(ID, key, state);
-    if (showRoll) {
-      try { await postRoll(roll, token, behavior); }
-      catch (error) { notifyFailure("ChatError", error, token); }
-    }
+  const roll = await new Roll(combinedFormula(formula, count)).evaluate();
+  if (!Number.isFinite(roll.total)) throw new Error("Invalid damage total");
+  const path = "flags." + ID + "." + key;
+  await actor.applyDamage([{type: damageType, value: Math.max(0, roll.total), properties: new Set(["mgc"])}],
+    {[progressUpdate]: {path, state}});
+  if (actor.getFlag(ID, key)?.movement !== movementId) await actor.setFlag(ID, key, state);
+  if (showRoll) {
+    try { await postRoll(roll, token, behavior); }
+    catch (error) { notifyFailure("ChatError", error, token); }
   }
 }
 
 function handleMovement(token, movement) {
-  if (!game.users.activeGM?.isSelf || !token.actor || !movement.passed.waypoints.length
+  if (!game.users.activeGM?.isSelf || !token.actor || movement.pending.waypoints.length
+    || !movement.passed.waypoints.length
     || movement.method === "undo" || movement.method === "paste") return;
+  const path = completedPath(movement);
+  const movementId = movement.chain?.[0] ?? movement.id;
   const jobs = [];
   for (const region of token.parent.regions) {
-    const behaviors = region.behaviors.filter(behavior => behavior.type === TYPE && behavior.active);
+    const behaviors = region.behaviors.filter(behavior => behavior.type === TYPE && behavior.active
+      && behavior.system.gridInterval > 0 && behavior.system.formula && behavior.system.damageType);
     if (!behaviors.length) continue;
-    const distance = distanceInRegion(token, region, movement);
+    const distance = distanceInRegion(token, region, path);
     if (distance > 0) for (const behavior of behaviors) jobs.push({behavior, distance});
   }
   if (!jobs.length) return;
@@ -96,7 +116,7 @@ function handleMovement(token, movement) {
   const prior = actorQueues.get(key) ?? Promise.resolve();
   const pending = prior.then(async () => {
     for (const {behavior, distance} of jobs) {
-      try { await settle(token, behavior, distance, movement.id); }
+      try { await settle(token, behavior, distance, movementId); }
       catch (error) { notifyFailure("DamageError", error, token); }
     }
   });
@@ -106,10 +126,12 @@ function handleMovement(token, movement) {
 
 Hooks.once("init", () => {
   if (game.release.generation !== 13 || game.system.id !== "dnd5e" || !game.system.version.startsWith("5.")) return;
-  CONFIG.RegionBehavior.dataModels[TYPE] = SpikeGrowth;
+  CONFIG.RegionBehavior.dataModels[TYPE] = MovementDamage;
   CONFIG.RegionBehavior.typeLabels[TYPE] = PREFIX + ".Name";
   CONFIG.RegionBehavior.typeIcons[TYPE] = "fa-solid fa-seedling";
   Hooks.on("moveToken", handleMovement);
+  Hooks.on("stopToken", token => handleMovement(token, token.movement));
+  Hooks.on("renderRegionBehaviorConfig", addPresetPicker);
   Hooks.on("dnd5e.preApplyDamage", (_actor, _amount, updates, options) => {
     const receipt = options?.[progressUpdate];
     if (receipt) updates[receipt.path] = receipt.state;
