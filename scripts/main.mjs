@@ -1,11 +1,20 @@
 import {completedPath, countIntervals, distanceInRegion} from "./movement.mjs";
 import {combinedFormula, validFormula} from "./damage.mjs";
+import {createDamageCard, registerDamageCards} from "./midi-card.mjs";
 
 const ID = "region-control-extensions";
 const TYPE = ID + ".spikeGrowth";
 const PREFIX = "RegionControlExtensions";
 const actorQueues = new Map();
 const progressUpdate = Symbol("regionDamageProgress");
+
+async function queueActor(uuid, work) {
+  const prior = actorQueues.get(uuid) ?? Promise.resolve();
+  const pending = prior.catch(() => {}).then(work);
+  actorQueues.set(uuid, pending);
+  try { return await pending; }
+  finally { if (actorQueues.get(uuid) === pending) actorQueues.delete(uuid); }
+}
 
 function notifyFailure(key, error, token) {
   console.error(ID, token.uuid, error);
@@ -86,9 +95,14 @@ async function settle(token, behavior, distance, movementId) {
   }
   const roll = await new Roll(combinedFormula(formula, count)).evaluate();
   if (!Number.isFinite(roll.total)) throw new Error("Invalid damage total");
-  const path = "flags." + ID + "." + key;
-  await actor.applyDamage([{type: damageType, value: Math.max(0, roll.total), properties: new Set(["mgc"])}],
-    {[progressUpdate]: {path, state}});
+  const total = Math.max(0, roll.total);
+  if (game.modules.get("midi-qol")?.active) {
+    await createDamageCard(token, behavior, total);
+  } else {
+    const path = "flags." + ID + "." + key;
+    await actor.applyDamage([{type: damageType, value: total, properties: new Set(["mgc"])}],
+      {[progressUpdate]: {path, state}});
+  }
   if (actor.getFlag(ID, key)?.movement !== movementId) await actor.setFlag(ID, key, state);
   if (showRoll) {
     try { await postRoll(roll, token, behavior); }
@@ -112,16 +126,12 @@ function handleMovement(token, movement) {
   }
   if (!jobs.length) return;
   // Linked tokens and overlapping regions can update the same actor at the same time.
-  const key = token.actor.uuid;
-  const prior = actorQueues.get(key) ?? Promise.resolve();
-  const pending = prior.then(async () => {
+  return queueActor(token.actor.uuid, async () => {
     for (const {behavior, distance} of jobs) {
       try { await settle(token, behavior, distance, movementId); }
       catch (error) { notifyFailure("DamageError", error, token); }
     }
   });
-  actorQueues.set(key, pending);
-  pending.finally(() => { if (actorQueues.get(key) === pending) actorQueues.delete(key); });
 }
 
 Hooks.once("init", () => {
@@ -132,6 +142,7 @@ Hooks.once("init", () => {
   Hooks.on("moveToken", handleMovement);
   Hooks.on("stopToken", token => handleMovement(token, token.movement));
   Hooks.on("renderRegionBehaviorConfig", addPresetPicker);
+  registerDamageCards(queueActor);
   Hooks.on("dnd5e.preApplyDamage", (_actor, _amount, updates, options) => {
     const receipt = options?.[progressUpdate];
     if (receipt) updates[receipt.path] = receipt.state;

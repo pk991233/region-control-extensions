@@ -16,7 +16,7 @@
       },
       "showRoll": {
         "label": "显示伤害骰",
-        "hint": "开启时，每次移动在聊天中显示一次合并掷骰。关闭时仍在后台掷骰并扣血。"
+        "hint": "在聊天中显示合并伤害骰。启用 Midi-QOL 时，DM 始终会收到私密伤害确认卡。"
       }
     },
     "InvalidFormula": "请输入非负整数或骰式，例如 2d4 或 1d6+2。",
@@ -25,6 +25,21 @@
     "ChatError": "{token} 的伤害已处理，但未能显示聊天掷骰。",
     "PresetLabel": "快速套用模板",
     "Manual": "选择模板…",
-    "SpikeGrowth": "荆棘丛生"
+    "SpikeGrowth": "荆棘丛生",
+    "Card": {
+      "Full": "全伤 ×1",
+      "Half": "半伤 ×½",
+      "Double": "双倍 ×2",
+      "None": "无伤 ×0",
+      "Multiplier": "伤害倍率",
+      "Apply": "确认伤害",
+      "Amount": "{region} · {name} · {total} 点{type}",
+      "Pending": "等待 DM 确认 · 全伤预估",
+      "Resolved": "已确认 · {choice}",
+      "Health": "HP {old} → {next} · 临时 HP {temp} → {nextTemp}",
+      "TargetMissing": "找不到此伤害卡的目标。",
+      "Cancelled": "本次伤害应用已取消。",
+      "Error": "{name} 的区域伤害尚未完成。{reason}"
+    }
   }
 }

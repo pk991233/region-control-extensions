@@ -16,7 +16,7 @@
       },
       "showRoll": {
         "label": "Show damage rolls",
-        "hint": "Post one combined roll to chat per move. Turn this off to roll and apply damage silently."
+        "hint": "Post the combined roll to chat. With Midi-QOL active the GM always receives a private confirmation card."
       }
     },
     "InvalidFormula": "Enter a nonnegative integer or a dice expression such as 2d4 or 1d6+2.",
@@ -25,6 +25,21 @@
     "ChatError": "Damage was processed for {token}, but the roll could not be posted to chat.",
     "PresetLabel": "Quick template",
     "Manual": "Choose a template…",
-    "SpikeGrowth": "Spike Growth"
+    "SpikeGrowth": "Spike Growth",
+    "Card": {
+      "Full": "Full ×1",
+      "Half": "Half ×½",
+      "Double": "Double ×2",
+      "None": "None ×0",
+      "Multiplier": "Damage multiplier",
+      "Apply": "Confirm damage",
+      "Amount": "{region} · {name} · {total} {type}",
+      "Pending": "Awaiting GM · full damage preview",
+      "Resolved": "Confirmed · {choice}",
+      "Health": "HP {old} → {next} · Temp HP {temp} → {nextTemp}",
+      "TargetMissing": "Target no longer exists.",
+      "Cancelled": "Damage application was cancelled.",
+      "Error": "Could not resolve damage for {name}. {reason}"
+    }
   }
 }
