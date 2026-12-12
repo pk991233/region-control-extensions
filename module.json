@@ -1,8 +1,8 @@
 {
   "id": "region-control-extensions",
   "title": "區域控制擴展 | Region Control Extensions",
-  "description": "在場景區域自訂移動傷害或套用荊棘叢生。每次移動合併擲骰，啟用 Midi-QOL 時依世界設定自動扣血、產生傷害卡及回溯。",
-  "version": "0.4.0",
+  "description": "在場景區域自訂移動傷害或套用荊棘叢生。可限制生效高度，每次移動合併擲骰，啟用 Midi-QOL 時依世界設定自動扣血、產生傷害卡及回溯。",
+  "version": "0.5.0",
   "authors": [{ "name": "pk123" }],
   "compatibility": { "minimum": "13.341", "verified": "13.351", "maximum": "13" },
   "relationships": {
@@ -22,5 +22,5 @@
   ],
   "url": "https://github.com/pk991233/region-control-extensions",
   "manifest": "https://github.com/pk991233/region-control-extensions/releases/latest/download/module.json",
-  "download": "https://github.com/pk991233/region-control-extensions/releases/download/v0.4.0/region-control-extensions.zip"
+  "download": "https://github.com/pk991233/region-control-extensions/releases/download/v0.5.0/region-control-extensions.zip"
 }

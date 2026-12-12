@@ -14,6 +14,14 @@
         "label": "伤害类型",
         "hint": "选择伤害类型。格数、伤害与类型都填好后才会触发。"
       },
+      "minElevation": {
+        "label": "最低生效高度",
+        "hint": "使用 Token 的场景高度。低于此值的路段不计入伤害，留空表示不设下限。"
+      },
+      "maxElevation": {
+        "label": "最高生效高度",
+        "hint": "高于此值的路段不计入伤害，恰好等于边界仍生效。留空表示不设上限。"
+      },
       "showRoll": {
         "label": "显示伤害骰",
         "hint": "在聊天中显示本次移动的合并伤害骰。伤害卡与扣血方式遵循 Midi-QOL 的设置。"
@@ -26,6 +34,7 @@
     "PresetLabel": "快速套用模板",
     "Manual": "选择模板…",
     "SpikeGrowth": "荆棘丛生",
+    "InvalidElevationRange": "最低生效高度不能高于最高生效高度。",
     "Card": {
       "Full": "全伤 ×1",
       "Half": "半伤 ×½",

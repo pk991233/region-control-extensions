@@ -1,4 +1,4 @@
-import {completedPath, countIntervals, distanceInRegion} from "./movement.mjs";
+import {completedPath, countIntervals, distanceInElevation, measureRegionPath} from "./movement.mjs";
 import {combinedFormula, validFormula} from "./damage.mjs";
 import {registerLegacyDamageCards} from "./midi-card.mjs";
 
@@ -34,16 +34,33 @@ class MovementDamage extends foundry.data.regionBehaviors.RegionBehaviorType {
       damageType: new StringField({blank: true, initial: "",
         choices: () => ({"": "", ...Object.fromEntries(Object.entries(CONFIG.DND5E.damageTypes)
           .map(([id, type]) => [id, type.label ?? type]))})}),
+      minElevation: new NumberField({nullable: true, initial: null}),
+      maxElevation: new NumberField({nullable: true, initial: null}),
       showRoll: new BooleanField({initial: true})
     };
   }
+
+  static validateJoint(data) {
+    super.validateJoint(data);
+    const {minElevation, maxElevation} = data;
+    if (minElevation != null && maxElevation != null && minElevation > maxElevation) {
+      throw new Error(game.i18n.localize(PREFIX + ".InvalidElevationRange"));
+    }
+  }
 }
 
-function addPresetPicker(sheet, element) {
+function configureBehaviorSheet(sheet, element) {
   if (sheet.document.type !== TYPE || !sheet.isEditable) return;
   const input = name => element.querySelector('[name="system.' + name + '"]');
   const fields = input("gridInterval")?.closest(".form-group");
   if (!fields || element.querySelector("[data-rce-preset]")) return;
+  const min = input("minElevation");
+  const max = input("maxElevation");
+  const checkRange = () => max.setCustomValidity(min.valueAsNumber > max.valueAsNumber
+    ? game.i18n.localize(PREFIX + ".InvalidElevationRange") : "");
+  min.addEventListener("input", checkRange);
+  max.addEventListener("input", checkRange);
+  checkRange();
   const group = document.createElement("div");
   group.className = "form-group";
   const select = document.createElement("select");
@@ -128,8 +145,12 @@ function handleMovement(token, movement) {
     const behaviors = region.behaviors.filter(behavior => behavior.type === TYPE && behavior.active
       && behavior.system.gridInterval > 0 && behavior.system.formula && behavior.system.damageType);
     if (!behaviors.length) continue;
-    const distance = distanceInRegion(token, region, path);
-    if (distance > 0) for (const behavior of behaviors) jobs.push({behavior, distance});
+    const segments = measureRegionPath(token, region, path);
+    for (const behavior of behaviors) {
+      const {minElevation, maxElevation} = behavior.system;
+      const distance = distanceInElevation(segments, minElevation, maxElevation);
+      if (distance > 0) jobs.push({behavior, distance});
+    }
   }
   if (!jobs.length) return;
   // Linked tokens and overlapping regions can update the same actor at the same time.
@@ -148,7 +169,7 @@ Hooks.once("init", () => {
   CONFIG.RegionBehavior.typeIcons[TYPE] = "fa-solid fa-seedling";
   Hooks.on("moveToken", handleMovement);
   Hooks.on("stopToken", token => handleMovement(token, token.movement));
-  Hooks.on("renderRegionBehaviorConfig", addPresetPicker);
+  Hooks.on("renderRegionBehaviorConfig", configureBehaviorSheet);
   registerLegacyDamageCards(queueActor);
   Hooks.on("dnd5e.preApplyDamage", (_actor, _amount, updates, options) => {
     const receipt = options?.[progressUpdate];

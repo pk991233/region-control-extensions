@@ -14,6 +14,14 @@
         "label": "Damage type",
         "hint": "Choose a damage type. Damage starts when all three fields are filled."
       },
+      "minElevation": {
+        "label": "Minimum affected elevation",
+        "hint": "Token elevation in scene units. Movement below this height is ignored. Leave blank for no lower limit."
+      },
+      "maxElevation": {
+        "label": "Maximum affected elevation",
+        "hint": "Movement above this height is ignored. The boundary itself is included. Leave blank for no upper limit."
+      },
       "showRoll": {
         "label": "Show damage rolls",
         "hint": "Post one combined roll for this move. Midi-QOL controls damage application and damage cards when active."
@@ -26,6 +34,7 @@
     "PresetLabel": "Quick template",
     "Manual": "Choose a template…",
     "SpikeGrowth": "Spike Growth",
+    "InvalidElevationRange": "Minimum affected elevation must be less than or equal to maximum affected elevation.",
     "Card": {
       "Full": "Full ×1",
       "Half": "Half ×½",

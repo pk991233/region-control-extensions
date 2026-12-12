@@ -1,7 +1,7 @@
 // Core brackets a boundary with interior and exterior positions. On gridded
 // scenes these can be several pixels apart, even for a grid-aligned rectangle.
-function fractionInside(token, region, {type, from, to}) {
-  if (type === CONST.REGION_MOVEMENT_SEGMENTS.MOVE) return 1;
+function intervalInside(token, region, {type, from, to}) {
+  if (type === CONST.REGION_MOVEMENT_SEGMENTS.MOVE) return [0, 1];
   const start = token.getCenterPoint(from);
   const end = token.getCenterPoint(to);
   const entering = type === CONST.REGION_MOVEMENT_SEGMENTS.ENTER;
@@ -18,7 +18,7 @@ function fractionInside(token, region, {type, from, to}) {
     else low = t;
   }
   const boundary = (low + high) / 2;
-  return entering ? 1 - boundary : boundary;
+  return entering ? [boundary, 1] : [0, boundary];
 }
 
 // V13 assigns an ID to each checkpoint and puts earlier checkpoint IDs in chain.
@@ -38,29 +38,48 @@ export function completedPath(movement) {
 }
 
 // Use Foundry's diagonal, hex-grid and elevation rules for the clipped path.
-export function distanceInRegion(token, region, movement) {
+export function measureRegionPath(token, region, movement) {
   const path = [
     ...(movement.history?.recorded.waypoints ?? []),
     ...(movement.history?.unrecorded.waypoints ?? []),
     movement.origin
   ];
-  const weights = new Map();
+  const segments = [];
   let previous = movement.origin;
   for (const next of movement.passed.waypoints) {
     if (!CONFIG.Token.movement.actions[next.action]?.teleport) {
       for (const segment of token.segmentizeRegionMovementPath(region, [previous, next])) {
         const {from, to, action} = segment;
         path.push({...from, action}, {...to, action});
-        weights.set(path.length - 1, fractionInside(token, region, segment));
+        const [start, end] = intervalInside(token, region, segment);
+        segments.push({index: path.length - 1, start, end, from: from.elevation, to: to.elevation});
       }
     }
     path.push(next);
     previous = next;
   }
-  if (!weights.size) return 0;
+  if (!segments.length) return [];
   const measured = token.measureMovementPath(path).waypoints;
+  return segments.map(({index, ...segment}) => ({...segment, distance: measured[index].backward.distance}));
+}
+
+// Both the region boundary and the elevation limits clip the same movement segment.
+export function distanceInElevation(segments, minElevation = null, maxElevation = null) {
+  const low = minElevation ?? -Infinity;
+  const high = maxElevation ?? Infinity;
   let distance = 0;
-  for (const [index, weight] of weights) distance += measured[index].backward.distance * weight;
+  for (const segment of segments) {
+    let {start, end, from, to} = segment;
+    if (from === to) {
+      if (from < low || from > high) continue;
+    } else {
+      const tLow = (low - from) / (to - from);
+      const tHigh = (high - from) / (to - from);
+      start = Math.max(start, Math.min(tLow, tHigh));
+      end = Math.min(end, Math.max(tLow, tHigh));
+    }
+    if (end > start) distance += segment.distance * (end - start);
+  }
   return distance;
 }
 
